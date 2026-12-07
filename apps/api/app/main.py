@@ -25,7 +25,7 @@ from starlette.concurrency import run_in_threadpool
 from . import store, market_data, decision_store, persistence, supported_scope
 from .schemas import DecisionBuildRequest, DecisionUpdateRequest, DecisionEvalRequest, BalanceStressRequest, SavedBalanceStressRequest, StreamedBalanceStressRequest, DatedBalanceStressRequest, CreditBalanceStressRequest, CreditPathBalanceStressRequest, ModeledBalanceStressRequest
 from .schemas import MarketView, StateStatus, StressCapabilities
-from .schemas import RateShockPolicyUpdate, RateShockRunRequest
+from .schemas import AociCet1PolicyUpdate, RateShockPolicyUpdate, RateShockRunRequest
 from .schemas import (Allocation, OptimizeRequest, Program, AssumptionPatch, JobStatus, Market, MarketScenario,
                       RiskSettings, RunRequest, ForecastRequest, PythonBackendDeprecated)
 
@@ -590,6 +590,33 @@ def put_rate_shock_policy(req: RateShockPolicyUpdate):
             raise HTTPException(409, "Inputs changed. Reload before saving the rate shock policy.")
         _rate_shock_set(policy, state)      # the engine validates conventions and limit references
         store.ASSUMPTIONS["rate_shock_policy"] = policy
+        store.changed()
+    return {"ok": True, "revision": store.snapshot()["revision"]}
+
+
+@app.get("/rate-shocks/capital-policy")
+def get_rate_shock_capital_policy():
+    """AFS designation and AOCI-to-CET1 treatment applied to the rate shock report, if one is saved."""
+    state = store.snapshot()
+    saved = state["assumptions"].get("aoci_cet1_policy")
+    return {"schema": "aoci-cet1-1", "configured": saved is not None, "revision": state["revision"],
+            "policy": saved and saved["policy"], "capital": saved and saved["capital"]}
+
+
+@app.put("/rate-shocks/capital-policy")
+def put_rate_shock_capital_policy(req: AociCet1PolicyUpdate):
+    with store._LOCK:
+        state = store.snapshot()
+        if req.expected_revision != state["revision"]:
+            raise HTTPException(409, "Inputs changed. Reload before saving the capital policy.")
+        if req.policy is None:
+            if req.capital is not None:
+                raise HTTPException(422, "supplied capital requires a capital policy")
+            store.ASSUMPTIONS.pop("aoci_cet1_policy", None)
+        else:
+            saved = dict(policy=req.policy.engine(), capital=req.capital and req.capital.model_dump())
+            store.check_capital_policy(saved, state)      # the engine validates it against the saved books
+            store.ASSUMPTIONS["aoci_cet1_policy"] = saved
         store.changed()
     return {"ok": True, "revision": store.snapshot()["revision"]}
 

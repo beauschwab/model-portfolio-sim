@@ -54,6 +54,12 @@
     {"metric": "eve", "scenario": "flattener", "applicability": "internal_limit", "max_decline_pct": 10},
     {"metric": "eve", "scenario": "short_down", "applicability": "not_applicable", "max_decline_pct": null}
   ]},
+  "capital_policy": {"capital": {"cet1": 1850000000.0, "rwa": 14200000000.0}, "policy": {
+    "schema": "aoci-cet1-1", "identity": "prairie ALCO capital sensitivity (synthetic)",
+    "designation": [{"book": "mbs", "id_prefix": "PRMBS000"}, {"book": "mbs", "id_prefix": "PRMBS001"}, {"book": "mbs", "id_prefix": "PRMBS002"}],
+    "tax_rate": 0.25, "opt_out_elected": false, "opening_excluded_aoci": -45000000.0,
+    "phase_in": [{"label": "year_1", "fraction": 0.2}, {"label": "year_3", "fraction": 0.6}, {"label": "full", "fraction": 1.0}],
+    "limit": {"applicability": "internal_limit", "min_cet1_ratio_pct": 10.0}}},
   "reconciliation": {"tolerance_abs_usd": 0.05, "expected_breaks": {}, "not_in_books": ["3000"]},
   "expected_gates": {
     "G1-data-accepted": {"exceptions": []},

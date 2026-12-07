@@ -1219,6 +1219,19 @@
       "path": "/programs",
       "permission": "read"
     },
+    "get_rate_shocks_capital_policy": {
+      "description": "AFS designation and AOCI-to-CET1 treatment applied to the rate shock report, if one is saved. [GET /rate-shocks/capital-policy; permission=read].",
+      "inputSchema": {
+        "$defs": {},
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "method": "GET",
+      "path": "/rate-shocks/capital-policy",
+      "permission": "read"
+    },
     "get_rate_shocks_policy": {
       "description": "Scenario conventions and limits, with the scenario names limits may refer to. [GET /rate-shocks/policy; permission=read].",
       "inputSchema": {
@@ -5057,6 +5070,240 @@
       },
       "method": "PUT",
       "path": "/programs/{name}",
+      "permission": "edit"
+    },
+    "put_rate_shocks_capital_policy": {
+      "description": "Put Rate Shock Capital Policy [PUT /rate-shocks/capital-policy; permission=edit].",
+      "inputSchema": {
+        "$defs": {
+          "AfsDesignation": {
+            "additionalProperties": false,
+            "properties": {
+              "book": {
+                "enum": [
+                  "mbs",
+                  "loans"
+                ],
+                "title": "Book",
+                "type": "string"
+              },
+              "id_prefix": {
+                "maxLength": 64,
+                "minLength": 1,
+                "title": "Id Prefix",
+                "type": "string"
+              }
+            },
+            "required": [
+              "book",
+              "id_prefix"
+            ],
+            "title": "AfsDesignation",
+            "type": "object"
+          },
+          "AociCet1Policy": {
+            "additionalProperties": false,
+            "description": "`aoci-cet1-1` AFS designation and capital treatment; the engine validates it against the books.",
+            "properties": {
+              "designation": {
+                "items": {
+                  "$ref": "#/$defs/AfsDesignation"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Designation",
+                "type": "array"
+              },
+              "identity": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "\\S",
+                "title": "Identity",
+                "type": "string"
+              },
+              "limit": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Cet1Limit"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "opening_excluded_aoci": {
+                "default": 0.0,
+                "title": "Opening Excluded Aoci",
+                "type": "number"
+              },
+              "opt_out_elected": {
+                "title": "Opt Out Elected",
+                "type": "boolean"
+              },
+              "phase_in": {
+                "items": {
+                  "$ref": "#/$defs/PhaseInStep"
+                },
+                "maxItems": 40,
+                "minItems": 1,
+                "title": "Phase In",
+                "type": "array"
+              },
+              "schema": {
+                "const": "aoci-cet1-1",
+                "default": "aoci-cet1-1",
+                "title": "Schema",
+                "type": "string"
+              },
+              "tax_rate": {
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0,
+                "title": "Tax Rate",
+                "type": "number"
+              }
+            },
+            "required": [
+              "identity",
+              "designation",
+              "tax_rate",
+              "opt_out_elected",
+              "phase_in"
+            ],
+            "title": "AociCet1Policy",
+            "type": "object"
+          },
+          "AociCet1PolicyUpdate": {
+            "additionalProperties": false,
+            "description": "A null policy removes the capital section from the rate shock report.",
+            "properties": {
+              "capital": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SuppliedCapital"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "expected_revision": {
+                "minimum": 0.0,
+                "title": "Expected Revision",
+                "type": "integer"
+              },
+              "policy": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AociCet1Policy"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "policy",
+              "expected_revision"
+            ],
+            "title": "AociCet1PolicyUpdate",
+            "type": "object"
+          },
+          "Cet1Limit": {
+            "additionalProperties": false,
+            "description": "Lowest permitted CET1 ratio. No limit is `unconfigured`, never a pass.",
+            "properties": {
+              "applicability": {
+                "default": "internal_limit",
+                "enum": [
+                  "internal_limit",
+                  "not_applicable"
+                ],
+                "title": "Applicability",
+                "type": "string"
+              },
+              "min_cet1_ratio_pct": {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0.0,
+                    "maximum": 100.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Min Cet1 Ratio Pct"
+              }
+            },
+            "title": "Cet1Limit",
+            "type": "object"
+          },
+          "PhaseInStep": {
+            "additionalProperties": false,
+            "properties": {
+              "fraction": {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Fraction",
+                "type": "number"
+              },
+              "label": {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_ .-]+$",
+                "title": "Label",
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "fraction"
+            ],
+            "title": "PhaseInStep",
+            "type": "object"
+          },
+          "SuppliedCapital": {
+            "additionalProperties": false,
+            "description": "CET1 and risk-weighted assets from the bank's own capital report.",
+            "properties": {
+              "cet1": {
+                "title": "Cet1",
+                "type": "number"
+              },
+              "rwa": {
+                "exclusiveMinimum": 0.0,
+                "title": "Rwa",
+                "type": "number"
+              }
+            },
+            "required": [
+              "cet1",
+              "rwa"
+            ],
+            "title": "SuppliedCapital",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/AociCet1PolicyUpdate"
+          },
+          "expected_revision": {
+            "description": "Revision read from workspace state; never guess or silently refresh.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "body",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "method": "PUT",
+      "path": "/rate-shocks/capital-policy",
       "permission": "edit"
     },
     "put_rate_shocks_policy": {

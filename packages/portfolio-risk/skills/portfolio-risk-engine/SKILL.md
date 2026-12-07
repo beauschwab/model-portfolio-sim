@@ -39,6 +39,9 @@ Standard rate shocks: `analytics.rate_shocks.run_rate_shocks` produces the
 scenarios with policy limits). Rust owns the scenario set and limit status;
 EVE is a full revaluation at the supplied base OAS, NII keeps base accounting
 yields, and ramps are income only. See repository `docs/models/rate-shocks.md`.
+A supplied `aoci-cet1-1` `capital_policy` adds the AFS fair-value change by
+scenario, after tax, into CET1 under the supplied election and phase-in; the
+designation and capital amounts are never inferred. See `docs/models/aoci-cet1.md`.
 
 Intraday settlement: `analytics.intraday_settlement.run_intraday_settlement`
 replays timestamped payment requests through settlement cycles, collateral

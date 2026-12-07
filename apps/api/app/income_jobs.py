@@ -104,6 +104,34 @@ def rate_shock_policy(owner, state):
     return state['assumptions'].get('rate_shock_policy') or default_policy()
 
 
+def _capital_inputs(state):
+    saved = state['assumptions'].get('aoci_cet1_policy')
+    if saved is None:
+        return {}
+    capital = saved['capital'] and dict(saved['capital'], source='supplied')
+    return dict(capital_policy=saved['policy'], capital=capital)
+
+
+def check_capital_policy(owner, saved, state):
+    """Engine validation of a capital policy against the saved books, at their saved prices."""
+    from fastapi import HTTPException
+    from portfolio_risk.analytics import aoci_cet1
+    from portfolio_risk.core.runtime import RunConfig, run_context
+    state['settings'].require_production_backend()
+    books = {}
+    for name in aoci_cet1.books(saved['policy']):
+        frame = state['books'].get(name)
+        if frame is None or not len(frame):
+            raise HTTPException(422, f'AFS designation refers to the {name} book, which holds no positions')
+        books[name] = frame if 'price' in frame.columns else frame.with_columns(pl.lit(100.).alias('price'))
+    try:
+        with run_context(RunConfig(compute_backend='rust')):
+            # Placeholder capital only lets the engine check the policy; nothing from this call is kept.
+            aoci_cet1.report(saved['policy'], dict(saved['capital'] or dict(cet1=0., rwa=1.), source='validation'), books, [])
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
 def run_rate_shocks(owner):
     """Standard EVE/NII shock report; the engine owns scenarios, deltas and limit status."""
     from portfolio_risk.analytics.rate_shocks import run_rate_shocks as run
@@ -127,7 +155,7 @@ def run_rate_shocks(owner):
 
     out = run(owner.balance_sheet(state), state['market']["swap_rates"], state['market']["vol_pts"],
               state['dep_hist'], policy, horizon=state['settings'].horizon_months,
-              seed=state['settings'].seed, oas_by_book=oas, progress=progress)
+              seed=state['settings'].seed, oas_by_book=oas, progress=progress, **_capital_inputs(state))
     if last:
         owner.node(f"shock:{last[0]}", status="done")
     out['revision'] = state['revision']

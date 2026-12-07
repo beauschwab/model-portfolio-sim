@@ -303,6 +303,9 @@ export const api = {
   rateShockPolicy: () => j<{ policy: RateShockPolicy; configured: boolean; metrics: string[]; revision: number; scenarios: Row[] }>("/rate-shocks/policy"),
   putRateShockPolicy: (policy: RateShockPolicy, expected_revision: number) =>
     j<{ ok: boolean; revision: number }>("/rate-shocks/policy", { method: "PUT", body: JSON.stringify({ policy, expected_revision }) }),
+  capitalPolicy: () => j<{ configured: boolean; revision: number; policy: AociCet1Policy | null; capital: SuppliedCapital | null }>("/rate-shocks/capital-policy"),
+  putCapitalPolicy: (body: { policy: AociCet1Policy | null; capital: SuppliedCapital | null }, expected_revision: number) =>
+    j<{ ok: boolean; revision: number }>("/rate-shocks/capital-policy", { method: "PUT", body: JSON.stringify({ ...body, expected_revision }) }),
   runRateShocks: (expected_revision: number) => j<Job>("/rate-shocks/run", { method: "POST", body: JSON.stringify({ expected_revision }) }),
   pricingAssumptions: () => j<{ fields: Record<string, Record<string, [number, number]>>; defaults: Record<string, number> }>("/pricing/assumptions"),
   run: (kind: string, scenario?: string, books?: BookName[], pricing?: PricingOptions, priority?: "interactive" | "background") =>
@@ -345,7 +348,15 @@ export type RateShockLimit = { metric: "eve" | "nii_12m" | "nii_24m"; scenario: 
 export type RateShockPolicy = { schema: "rate-shock-1"; parallel_bp: number[]; ramp_bp: number[]; ramp_months: number; short_bp: number; long_bp: number;
   decay_years: number; steepener: [number, number]; flattener: [number, number]; floor: number | null; limits: RateShockLimit[] };
 export type RateShockResult = { schema: string; status: string; counts: Record<string, number>; rows: Table; scenarios: Table; nii_monthly: Table;
-  conventions: Record<string, string>; policy: RateShockPolicy; horizon_months: number; base_eve: number; base_hedge_value: number; revision: number };
+  conventions: Record<string, string>; policy: RateShockPolicy; horizon_months: number; base_eve: number; base_hedge_value: number; revision: number;
+  capital?: AociCet1Result };
+export type SuppliedCapital = { cet1: number; rwa: number };
+export type AociCet1Policy = { schema: "aoci-cet1-1"; identity: string; designation: { book: "mbs" | "loans"; id_prefix: string }[]; tax_rate: number;
+  opt_out_elected: boolean; phase_in: { label: string; fraction: number }[]; opening_excluded_aoci: number;
+  limit: { applicability: "internal_limit" | "not_applicable"; min_cet1_ratio_pct: number | null } | null };
+export type AociCet1Result = { schema: string; identity: string; status: string; counts: Record<string, number>; rows: Table;
+  afs: { positions: number; balance: number; fair_value: number }; capital: SuppliedCapital & { cet1_ratio_pct: number; source: string };
+  conventions: Record<string, string> };
 
 /** Metadata-only polling for reports whose tables are paged independently. */
 export async function awaitJobStatus(id:string,ms=1500):Promise<Job>{

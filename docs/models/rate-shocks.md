@@ -4,6 +4,9 @@ The standard interest-rate-risk report: economic value of equity (EVE) and net i
 income (NII) under a defined shock set, compared with board or ALCO limits. It is part of
 the supported v1 scope and reuses the existing native revaluation and income runs.
 
+An optional capital section carries the AFS fair-value change of each instantaneous scenario
+into AOCI and CET1 under a supplied treatment: see [`aoci-cet1-1`](aoci-cet1.md).
+
 It is a risk-measurement report on the saved balance sheet. It is not a regulatory filing,
 and the default shapes are conventional supervisory shapes supplied as editable policy
 inputs, not a claim of compliance with any rule.

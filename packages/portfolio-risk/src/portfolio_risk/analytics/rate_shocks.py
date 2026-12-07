@@ -53,11 +53,14 @@ def shock_report(policy, base, outcomes):
     return _controller('rate_shock_report', policy=policy, base=base, outcomes=outcomes)
 
 
-def run_rate_shocks(bs, swap_rates, vol_pts, dep_hist, policy, *, horizon, seed, oas_by_book, progress=None):
+def run_rate_shocks(bs, swap_rates, vol_pts, dep_hist, policy, *, horizon, seed, oas_by_book, progress=None,
+                    capital_policy=None, capital=None):
     """Full-revaluation EVE and anchored NII for the policy's scenario set.
 
     `oas_by_book` is the base calibration; it is never refitted here. `progress(name, index, total)`
-    is called before each scenario."""
+    is called before each scenario. A supplied `aoci-cet1-1` `capital_policy` adds the AFS fair-value change
+    of each instantaneous scenario and its after-tax effect on CET1; `capital` supplies CET1 and risk-weighted
+    assets, otherwise the KPI board's research proxy is used and labelled as such."""
     from .accounting import run_balance_sheet_nii
     from .kpis import compute_kpis
     shocks = shock_set(policy, swap_rates)
@@ -76,6 +79,15 @@ def run_rate_shocks(bs, swap_rates, vol_pts, dep_hist, policy, *, horizon, seed,
         books = float(compute_kpis(bs, curve, vol_pts, dep_hist, seed=seed, oas_by_book=oas_by_book)['eve']['eve_$'])
         return books + hedge_value(curve)
 
+    def valued(curve):
+        # Per-position prices at this market, at the fixed base OAS on the shared draws.
+        if capital_policy is None:
+            return None
+        from .kpis import parallel_dv01s
+        out = {}
+        parallel_dv01s(bs, curve, vol_pts, dep_hist, seed=seed, oas_by_book=oas_by_book, valued_books=out)
+        return out
+
     if progress:
         progress('base', 0, len(scenarios) + 1)
     base_nii = run_balance_sheet_nii(bs, swap_rates, vol_pts, dep_hist, horizon=horizon, seed=seed, asof=asof,
@@ -83,6 +95,7 @@ def run_rate_shocks(bs, swap_rates, vol_pts, dep_hist, policy, *, horizon, seed,
     anchor = base_nii.pop('accounting_anchor')
     base = dict(name='base', eve=eve(swap_rates), nii=base_nii['monthly']['nii'].to_list())
     outcomes, monthly, reasons = [], {'month': base_nii['monthly']['month'], 'base': base_nii['monthly']['nii']}, {}
+    base_valued, marks = valued(swap_rates), []
     for index, scenario in enumerate(scenarios):
         name = scenario['name']
         if progress:
@@ -97,6 +110,7 @@ def run_rate_shocks(bs, swap_rates, vol_pts, dep_hist, policy, *, horizon, seed,
                 nii = run_balance_sheet_nii(bs, curve, vol_pts, dep_hist, horizon=horizon, seed=seed, asof=asof,
                                             accounting_anchor=anchor)
                 value = eve(curve)
+                marks.append((name, valued(curve), None))
         except ValueError as exc:
             # A shocked market outside the model's domain is reported, never clipped or replaced.
             # Cancellation and deadlines are not scenario results and always propagate.
@@ -105,6 +119,8 @@ def run_rate_shocks(bs, swap_rates, vol_pts, dep_hist, policy, *, horizon, seed,
             reasons[name] = _reason(exc)
             monthly[name] = pl.Series(name, [None] * horizon, dtype=pl.Float64)
             outcomes.append(dict(name=name, eve=None, nii=[], unavailable=reasons[name]))
+            if scenario['timing'] != 'ramp':
+                marks.append((name, None, reasons[name]))
             continue
         series = nii['monthly']['nii']
         monthly[name] = series
@@ -116,7 +132,14 @@ def run_rate_shocks(bs, swap_rates, vol_pts, dep_hist, policy, *, horizon, seed,
                                          SWAP_TENORS, s['applied_shift_bp'] if s['timing'] != 'ramp'
                                          else [s['applied_shift_bp']] * len(SWAP_TENORS))})
                                 for s in scenarios])
+    extra = {}
+    if capital_policy is not None:
+        from . import aoci_cet1
+        if capital is None:
+            proxy = compute_kpis(bs, swap_rates, vol_pts, dep_hist, seed=seed, oas_by_book=oas_by_book)['capital']
+            capital = dict(cet1=float(proxy['cet1_t0_$']), rwa=float(proxy['rwa_total_$']), source='kpi_proxy')
+        extra['capital'] = aoci_cet1.report(capital_policy, capital, base_valued, marks)
     return dict(schema=SCHEMA, status=report['status'], counts=report['counts'],
                 rows=pl.DataFrame(report['rows'], schema=ROW_SCHEMA), scenarios=definitions,
                 nii_monthly=pl.DataFrame(monthly), conventions=shocks['conventions'], policy=policy,
-                horizon_months=horizon, base_eve=base['eve'], base_hedge_value=hedge_value(swap_rates))
+                horizon_months=horizon, base_eve=base['eve'], base_hedge_value=hedge_value(swap_rates), **extra)
