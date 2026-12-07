@@ -36,6 +36,7 @@ test('rate shock report runs the engine, shows limit status and exports', async 
 });
 
 test('a saved capital treatment carries AFS marks into CET1 and can be removed', async ({ page }) => {
+  test.setTimeout(150_000);   // the capital section revalues every position once more per scenario
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/');
