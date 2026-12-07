@@ -163,8 +163,8 @@ def test_rate_shock_report_carries_afs_marks_into_cet1(inputs, monkeypatch):
         assert a[key]['status'] == row['status'], key
     # Reconcile to marks recomputed here from the revalued AFS positions alone.
     from portfolio_risk.analytics.kpis import parallel_dv01s
-    curves = {s['name']: s['swap_rates'] for s in rate_shocks_reference.rate_shock_set(
-        shocks, rate_shocks.SWAP_TENORS.tolist(), list(sr))['scenarios'] if s['timing'] != 'ramp'}
+    with run_context(RUST):
+        curves = {s['name']: s['swap_rates'] for s in rate_shocks.shock_set(shocks, sr)['scenarios'] if s['timing'] != 'ramp'}
 
     def afs_value(curve):
         valued = {}
