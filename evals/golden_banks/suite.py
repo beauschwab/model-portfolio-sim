@@ -245,6 +245,7 @@ def execute(client, bank):
     for row in capital.pop('rows').to_dicts():
         cell = f'rate_shocks.capital.{row["scenario"]}.{row["step"]}'
         metrics[f'{cell}.status'] = [row['status'], None]
+        if row['cet1'] is None: continue            # an unvalued scenario is recorded by its status alone
         for key in ('afs_fair_value_change', 'aoci_change', 'cet1'):
             metrics[f'{cell}.{key}'] = [row[key], capital['afs']['fair_value'] if key != 'cet1' else capital['capital']['cet1']]
         metrics[f'{cell}.cet1_ratio_pct'] = [row['cet1_ratio_pct'], capital['capital']['cet1_ratio_pct']]
