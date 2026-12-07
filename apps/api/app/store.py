@@ -159,9 +159,13 @@ def input_fingerprints(state=None) -> dict:
     nodes["assumptions:deposits"] = _fingerprint(assumptions.get("deposit_segments"))
     nodes["assumptions:cds"] = _fingerprint(assumptions.get("cd_ew_params"))
     nodes["assumptions:other"] = _fingerprint({k: v for k, v in assumptions.items()
-                                              if k not in ("deposit_segments", "cd_ew_params", "rate_shock_policy")})
-    # Limits and shock conventions feed only the rate shock report, never a base result.
-    nodes["rate_shock_policy"] = _fingerprint(assumptions.get("rate_shock_policy"))
+                                              if k not in ("deposit_segments", "cd_ew_params", "rate_shock_policy",
+                                                           "aoci_cet1_policy")})
+    # Limits, shock conventions and the capital treatment feed only the rate shock report, never a base result.
+    # Without a capital policy the node keeps the hash it had before that policy existed.
+    capital = assumptions.get("aoci_cet1_policy")
+    shock = assumptions.get("rate_shock_policy")
+    nodes["rate_shock_policy"] = _fingerprint(shock if capital is None else [shock, capital])
     nodes["scenarios"] = _fingerprint(state["scenarios"])
     nodes["cohorts"] = _fingerprint({k: state.get(k) for k in _COHORT_KEYS})
     nodes["context"] = _fingerprint({k: v for k, v in state.items() if k not in _NODE_KEYS and not k.startswith("_")})
@@ -384,6 +388,10 @@ def run_optimize_job(sr, vp, opt: dict):
 
 def rate_shock_policy(state=None):
     return income_jobs.rate_shock_policy(_owner, state or snapshot())
+
+
+def check_capital_policy(saved, state):
+    return income_jobs.check_capital_policy(_owner, saved, state)
 
 
 def run_rate_shocks():

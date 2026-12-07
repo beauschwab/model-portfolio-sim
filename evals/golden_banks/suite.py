@@ -235,11 +235,21 @@ def execute(client, bank):
     started = time.monotonic()
     current = client.call('GET', '/rate-shocks/policy')
     client.call('PUT', '/rate-shocks/policy', dict(policy=current['policy'] | spec['rate_shocks'], expected_revision=current['revision']))
-    shocks = client.result(client.job('POST', '/rate-shocks/run', dict(expected_revision=current['revision'] + 1)))
+    client.call('PUT', '/rate-shocks/capital-policy', dict(spec['capital_policy'], expected_revision=current['revision'] + 1))
+    shocks = client.result(client.job('POST', '/rate-shocks/run', dict(expected_revision=current['revision'] + 2)))
     for row in shocks.pop('rows').to_dicts():   # one named value per scenario and metric, so a moved cell is visible by name
         cell = f'rate_shocks.{row["scenario"]}.{row["metric"]}'
         metrics[f'{cell}.status'] = [row['status'], None]
         if row['value'] is not None: metrics[f'{cell}.value'] = [row['value'], abs(row['base'])]
+    capital = shocks.pop('capital')            # AFS marks into AOCI and CET1: one named value per scenario and phase-in step
+    for row in capital.pop('rows').to_dicts():
+        cell = f'rate_shocks.capital.{row["scenario"]}.{row["step"]}'
+        metrics[f'{cell}.status'] = [row['status'], None]
+        if row['cet1'] is None: continue            # an unvalued scenario is recorded by its status alone
+        for key in ('afs_fair_value_change', 'aoci_change', 'cet1'):
+            metrics[f'{cell}.{key}'] = [row[key], capital['afs']['fair_value'] if key != 'cet1' else capital['capital']['cet1']]
+        metrics[f'{cell}.cet1_ratio_pct'] = [row['cet1_ratio_pct'], capital['capital']['cet1_ratio_pct']]
+    flatten('rate_shocks.capital', {k: v for k, v in capital.items() if k != 'conventions'}, metrics)
     flatten('rate_shocks', {k: v for k, v in shocks.items() if k not in ('policy', 'conventions', 'revision')}, metrics)
     log(f'rate shocks {time.monotonic() - started:.1f}s: {shocks["status"]}')
     metrics = {k: v for k, v in metrics.items() if not ignored(k)}

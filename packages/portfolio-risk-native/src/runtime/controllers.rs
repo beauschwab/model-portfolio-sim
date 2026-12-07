@@ -35,6 +35,13 @@ pub enum Request {
         base: crate::risk::rate_shocks::Outcome,
         outcomes: Vec<crate::risk::rate_shocks::Outcome>,
     },
+    /// AFS fair-value change by scenario, after tax, into CET1 (`aoci-cet1-1`).
+    AociCet1Report {
+        policy: Box<crate::risk::aoci_cet1::Policy>,
+        capital: crate::risk::aoci_cet1::Capital,
+        positions: Vec<crate::risk::aoci_cet1::Position>,
+        outcomes: Vec<crate::risk::aoci_cet1::Outcome>,
+    },
     /// Timestamped payment queue, collateral and facility settlement (`intraday-settlement-1`).
     IntradaySettlement {
         request: Box<crate::treasury::intraday::Request>,
@@ -103,6 +110,12 @@ impl Request {
                 base,
                 outcomes,
             } => crate::risk::rate_shocks::report(&policy, &base, &outcomes),
+            Self::AociCet1Report {
+                policy,
+                capital,
+                positions,
+                outcomes,
+            } => crate::risk::aoci_cet1::report(&policy, &capital, &positions, &outcomes),
             Self::IntradaySettlement { request } => crate::treasury::intraday::run(&request),
             Self::DriverFit {
                 dates,

@@ -143,6 +143,9 @@
   "GET /pricing/assumptions": {
     "permission": "read"
   },
+  "GET /rate-shocks/capital-policy": {
+    "permission": "read"
+  },
   "GET /rate-shocks/policy": {
     "permission": "read"
   },
@@ -352,6 +355,9 @@
     "permission": "publish"
   },
   "PUT /programs/{name}": {
+    "permission": "edit"
+  },
+  "PUT /rate-shocks/capital-policy": {
     "permission": "edit"
   },
   "PUT /rate-shocks/policy": {

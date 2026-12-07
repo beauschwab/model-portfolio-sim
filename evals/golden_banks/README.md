@@ -32,7 +32,9 @@ folder, so a run never touches a developer workspace. The steps are:
 4. Run risk, NII, stress and KPIs on the base market; NII, KPIs and stress under
    the scenario; the optimizer; the unit library and a strategy evaluation.
 5. Save the bank's rate shock limits (`rate_shocks` in `bank.json`) and run the
-   standard EVE/NII rate shock report (`/rate-shocks/policy`, `/rate-shocks/run`).
+   standard EVE/NII rate shock report (`/rate-shocks/policy`, `/rate-shocks/run`),
+   with the bank's AFS designation and capital treatment (`capital_policy`,
+   `/rate-shocks/capital-policy`) carrying the AFS marks into AOCI and CET1.
 
 The runner transports and compares. Its only arithmetic is summing published
 balances for the reconciliation.

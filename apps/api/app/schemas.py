@@ -127,6 +127,62 @@ class RateShockPolicyUpdate(BaseModel):
     expected_revision: int = Field(ge=0)
 
 
+class AfsDesignation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    book: Literal["mbs", "loans"]
+    id_prefix: str = Field(min_length=1, max_length=64)
+
+
+class PhaseInStep(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_ .-]+$")
+    fraction: FiniteFloat = Field(ge=0, le=1)
+
+
+class Cet1Limit(BaseModel):
+    """Lowest permitted CET1 ratio. No limit is `unconfigured`, never a pass."""
+    model_config = ConfigDict(extra="forbid")
+    applicability: Literal["internal_limit", "not_applicable"] = "internal_limit"
+    min_cet1_ratio_pct: FiniteFloat | None = Field(None, gt=0, le=100)
+
+    @model_validator(mode="after")
+    def limit_matches_applicability(self):
+        if (self.applicability == "internal_limit") != (self.min_cet1_ratio_pct is not None):
+            raise ValueError("an internal limit requires min_cet1_ratio_pct; not_applicable must omit it")
+        return self
+
+
+class AociCet1Policy(BaseModel):
+    """`aoci-cet1-1` AFS designation and capital treatment; the engine validates it against the books."""
+    model_config = ConfigDict(extra="forbid")
+    schema_: Literal["aoci-cet1-1"] = Field("aoci-cet1-1", alias="schema")
+    identity: str = Field(min_length=1, max_length=128, pattern=r"\S")
+    designation: list[AfsDesignation] = Field(min_length=1, max_length=64)
+    tax_rate: FiniteFloat = Field(ge=0, lt=1)
+    opt_out_elected: bool
+    phase_in: list[PhaseInStep] = Field(min_length=1, max_length=40)
+    opening_excluded_aoci: FiniteFloat = 0.0
+    limit: Cet1Limit | None = None
+
+    def engine(self) -> dict:
+        return self.model_dump(by_alias=True, mode="json")
+
+
+class SuppliedCapital(BaseModel):
+    """CET1 and risk-weighted assets from the bank's own capital report."""
+    model_config = ConfigDict(extra="forbid")
+    cet1: FiniteFloat
+    rwa: FiniteFloat = Field(gt=0)
+
+
+class AociCet1PolicyUpdate(BaseModel):
+    """A null policy removes the capital section from the rate shock report."""
+    model_config = ConfigDict(extra="forbid")
+    policy: AociCet1Policy | None
+    capital: SuppliedCapital | None = None
+    expected_revision: int = Field(ge=0)
+
+
 class RateShockRunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_revision: int = Field(ge=0)
