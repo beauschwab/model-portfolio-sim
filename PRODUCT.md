@@ -36,7 +36,9 @@ artifact identity.
 ## Supported vs. experimental
 A default install admits only the v1 ALM core: mortgages and MBS, indexed
 securities, deposits, CDs, wholesale funding and economic swap hedges, with
-their risk, earnings, stress, KPI and strategy outputs. Explicit commercial
+their risk, earnings, stress, KPI and strategy outputs. The seeded
+commercial loan book stays supported in saved-book risk, NII and stress runs;
+only the explicit commercial model contracts need the opt-in. Commercial
 credit, consumer and card credit, credit-path accounting and formal hedge
 accounting contracts are experimental: implemented and tested to their own
 stated scope, but refused unless the deployment opts in. Capital and FTP
@@ -77,11 +79,13 @@ back to a position. Rates Workbench answers the same questions at slider
 speed for exploration. It runs the slow, exact work (daily ledgers,
 hedge accounting, unwind settlement) as durable jobs that are verified
 independently before publication. Success looks like this: a strategist
-tests a reinvestment plan or a partial unwind against live LCR, NSFR,
-CET1 and cash floors, and reads the shadow price of each constraint in
-seconds. They then publish the exact replay, and they trust it because
-every simplification, supplied assumption and open validation gate is
-disclosed with the output.
+tests a reinvestment plan in the Optimizer against LCR, NSFR and CET1
+floors and reads the shadow price of each binding constraint in seconds.
+Separately, a funding desk allocates across partial-unwind packages against
+a usable-cash floor and publishes the exact replay; that allocator does not
+test regulatory ratios or report shadow prices. Both trust the result
+because every simplification, supplied assumption and open validation gate
+is disclosed with the output.
 
 ## Core user journeys
 
